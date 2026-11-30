@@ -1,0 +1,92 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1220"><title>SongScreen</title>
+<style>
+:root{--bg:#0d1220;--panel:#151c30;--line:#2a3558;--fg:#eef1fa;--mut:#8f9abb;--ac:#f5c84b;--bad:#ff7a7a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom))}
+main{max-width:720px;margin:0 auto}
+h1{font:700 34px/1.1 Georgia,"Times New Roman",serif;margin:20px 0 6px;letter-spacing:-.01em}
+h2{font:600 19px Georgia,serif;margin:28px 0 10px}
+p.sub{color:var(--mut);margin:0 0 22px}
+.frame{display:grid;place-items:center;text-align:center;margin:0 auto 18px;width:min(100%,300px);aspect-ratio:9/16;border:2px dashed var(--line);border-radius:6px;background:var(--panel);cursor:pointer;padding:14px;color:var(--mut);transition:aspect-ratio .25s,border-color .2s}
+.frame:hover,.frame.has{border-color:var(--ac);color:var(--fg)}
+.frame b{display:block;color:var(--fg);font-size:18px}
+input[type=file]{display:none}
+label.f{display:block;color:var(--mut);font-size:14px;margin:14px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:none;color:var(--fg);padding:8px 14px;border-radius:99px;font:inherit;font-size:14px;cursor:pointer}
+.chip.on{background:var(--ac);border-color:var(--ac);color:#1a1405;font-weight:600}
+select,input[type=text],textarea{width:100%;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:10px;font:inherit}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+.btn{background:var(--ac);color:#1a1405;border:0;border-radius:6px;padding:14px 18px;font:600 16px system-ui;cursor:pointer;width:100%;margin-top:18px}
+.btn.sm{padding:9px 12px;font-size:14px;margin:8px 0 0;width:auto}.btn.ghost{background:none;color:var(--fg);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:default}
+.bar{height:6px;background:var(--panel);border-radius:3px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--ac);transition:width .5s}
+.err{color:var(--bad)}.hide{display:none}
+video{width:100%;max-height:78vh;border-radius:6px;background:#000}
+.scene{display:grid;grid-template-columns:88px 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.th{background:var(--panel);border-radius:4px;aspect-ratio:9/16;overflow:hidden}.th img{width:100%;height:100%;object-fit:cover}
+.scene small{color:var(--mut)}.scene input,.scene textarea{margin:6px 0 0;font-size:14px}
+a.dl{display:block;text-align:center;text-decoration:none}
+@media(min-width:600px){.scene{grid-template-columns:120px 1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<h1>SongScreen</h1><p class="sub">Upload a song or any part of it. Every lyric becomes a scene.</p>
+
+<section id="setup">
+<label class="frame" id="frame"><input id="song" type="file" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg"><span><b id="fn">Choose your song</b>MP3, WAV, M4A. A 30–60 second part is fastest.</span></label>
+<label class="f">Visual style</label><div class="chips" id="styles"></div>
+<div class="row"><div><label class="f">Format</label><select id="fmt"></select></div>
+<div><label class="f">Frame rate</label><select id="fps"><option>30</option><option>60</option></select></div></div>
+<label class="f"><input type="checkbox" id="subs" checked> Burn lyrics in as subtitles</label>
+<label class="f">Reference video for style (optional)</label><input id="ref" type="file" accept="video/*" style="display:block;color:var(--mut)">
+<button class="btn" id="go" disabled>Make my music video</button>
+</section>
+
+<section id="work" class="hide">
+<h2 id="st">Starting…</h2><div class="bar"><i id="pb" style="width:0"></i></div><p id="er" class="err"></p>
+<div id="out" class="hide">
+ <video id="vid" controls playsinline></video>
+ <a class="btn dl" id="dl" download="music-video.mp4">Download video</a>
+ <h2>Change the export</h2>
+ <div class="row"><select id="xf"></select><select id="xp"><option>30</option><option>60</option></select></div>
+ <label class="f"><input type="checkbox" id="xs"> Subtitles</label>
+ <button class="btn ghost" id="xg">Export again</button>
+</div>
+<h2 id="sbh" class="hide">Storyboard</h2><div id="board"></div>
+</section></main>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let J=null,T=null,style='Realistic cinematic';
+const ratio={'9:16':'9/16','16:9':'16/9','1:1':'1/1'};
+const setFrame=()=>$('#frame').style.aspectRatio=ratio[$('#fmt').value];
+fetch('/api/options').then(r=>r.json()).then(o=>{
+  $('#styles').innerHTML=o.styles.map(s=>`<button class="chip${s==style?' on':''}" data-s="${esc(s)}">${esc(s)}</button>`).join('');
+  $('#fmt').innerHTML=$('#xf').innerHTML=o.formats.map(f=>`<option>${f}</option>`).join('');setFrame()});
+$('#styles').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;style=b.dataset.s;document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===b))};
+$('#fmt').onchange=setFrame;
+$('#song').onchange=e=>{const f=e.target.files[0];$('#fn').textContent=f?f.name:'Choose your song';$('#frame').classList.toggle('has',!!f);$('#go').disabled=!f};
+$('#go').onclick=async()=>{
+  const fd=new FormData();fd.append('song',$('#song').files[0]);if($('#ref').files[0])fd.append('ref',$('#ref').files[0]);
+  fd.append('style',style);fd.append('fmt',$('#fmt').value);fd.append('fps',$('#fps').value);fd.append('subs',$('#subs').checked);
+  $('#go').disabled=true;$('#go').textContent='Uploading…';
+  const r=await fetch('/api/jobs',{method:'POST',body:fd});
+  if(!r.ok){$('#go').disabled=false;$('#go').textContent='Make my music video';return alert('Upload failed. Check the file and try again.')}
+  $('#setup').classList.add('hide');$('#work').classList.remove('hide');poll((await r.json()).id)};
+function poll(id){clearInterval(T);const tick=async()=>{J=await(await fetch('/api/jobs/'+id)).json();draw();if(!J.busy)clearInterval(T)};tick();T=setInterval(tick,2000)}
+const mmss=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+function draw(){
+  $('#st').textContent=J.status;$('#pb').style.width=(J.pct||0)+'%';$('#er').textContent=J.error||'';
+  const done=J.final&&!J.busy;$('#out').classList.toggle('hide',!done);
+  if(done){const u=`/files/${J.id}/final.mp4?v=${J.v}`;if($('#vid').dataset.u!=u){$('#vid').src=u;$('#vid').dataset.u=u;$('#dl').href=u}
+    $('#xf').value=J.fmt;$('#xp').value=J.fps;$('#xs').checked=J.subs}
+  $('#sbh').classList.toggle('hide',!J.scenes.length);
+  $('#board').innerHTML=J.scenes.map((s,i)=>`<div class="scene"><div class="th">${s.img?`<img loading="lazy" src="/files/${J.id}/s${i}.png?v=${J.v||0}" alt="">`:''}</div>
+  <div><small>${mmss(s.t0)}, ${esc(s.camera)}</small><input type="text" id="tx${i}" value="${esc(s.text)}"><textarea id="pr${i}" rows="3">${esc(s.prompt)}</textarea>
+  <div class="row"><button class="btn sm" ${J.busy?'disabled':''} onclick="regen(${i},true)">Regenerate visual</button><button class="btn sm ghost" ${J.busy?'disabled':''} onclick="regen(${i},false)">Save subtitle</button></div></div></div>`).join('')}
+async function post(u,b){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+  if(!r.ok){alert((await r.json()).detail||'Something went wrong.');return}poll(J.id)}
+const regen=(i,image)=>post(`/api/jobs/${J.id}/scenes/${i}/regen`,{text:$('#tx'+i).value,prompt:$('#pr'+i).value,image});
+$('#xg').onclick=()=>post(`/api/jobs/${J.id}/export`,{fmt:$('#xf').value,fps:+$('#xp').value,subs:$('#xs').checked});
+</script></body></html>

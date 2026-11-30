@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: songscreen
+    runtime: docker
+    plan: standard        # video rendering needs about 2 GB RAM
+    healthCheckPath: /healthz
+    disk:
+      name: jobs
+      mountPath: /data
+      sizeGB: 10
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: APP_PASSWORD
+        sync: false
+      - key: IMAGE_QUALITY
+        value: low
+      - key: JOBS_DIR
+        value: /data/jobs
